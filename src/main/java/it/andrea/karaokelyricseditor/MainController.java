@@ -213,6 +213,7 @@ public class MainController {
 
             mediaPlayer.setOnEndOfMedia(() -> {
                 blockTyping = false;
+                mediaPlayer.seek(Duration.ZERO);
             });
 
             // Permetti di spostare lo slider
