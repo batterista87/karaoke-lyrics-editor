@@ -213,6 +213,7 @@ public class MainController {
 
             mediaPlayer.setOnEndOfMedia(() -> {
                 blockTyping = false;
+                mediaPlayer.pause();
                 mediaPlayer.seek(Duration.ZERO);
             });
 
