@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
+import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -252,6 +253,7 @@ public class MainController {
     @FXML
     private void onAddTimestamp() {
     	
+        double scrollTop = lyricsArea.getScrollTop();
         String text = lyricsArea.getText();
         int caret = lyricsArea.getCaretPosition();
 
@@ -319,6 +321,7 @@ public class MainController {
         }
 
         lyricsArea.requestFocus();
+        Platform.runLater(() -> lyricsArea.setScrollTop(scrollTop));
     }
 
     @FXML
