@@ -160,19 +160,24 @@
 		    <VBox spacing="8" alignment="CENTER">
 		        <TextArea fx:id="lyricsArea" wrapText="true" VBox.vgrow="ALWAYS"/>
 		
-		        <!-- Pulsante Add Timestamp grande e ben visibile -->
-		        <Button fx:id="btnAddTimestamp"
-		                text="%button.addTimestamp"
-		                onAction="#onAddTimestamp"
-		                style="-fx-font-size: 16px; -fx-padding: 10 20;">
-		            <graphic>
-		                <ImageView fitWidth="24" fitHeight="24" preserveRatio="true">
-		                    <image>
-		                        <Image url="/icons/timestamp_add.png"/>
-		                    </image>
-		                </ImageView>
-		            </graphic>
-		        </Button>
+		        <HBox spacing="8" alignment="CENTER">
+			        <Button fx:id="btnAddTimestamp"
+			                text="%button.addTimestamp"
+			                onAction="#onAddTimestamp"
+			                style="-fx-font-size: 16px; -fx-padding: 10 20;">
+			            <graphic>
+			                <ImageView fitWidth="24" fitHeight="24" preserveRatio="true">
+			                    <image>
+			                        <Image url="/icons/timestamp_add.png"/>
+			                    </image>
+			                </ImageView>
+			            </graphic>
+			        </Button>
+			        <Button fx:id="btnRemoveTimestamp"
+			                text="%button.removeTimestamp"
+			                onAction="#onRemoveTimestamp"
+			                style="-fx-font-size: 16px; -fx-padding: 10 20;"/>
+		        </HBox>
 		    </VBox>
 		</center>
 

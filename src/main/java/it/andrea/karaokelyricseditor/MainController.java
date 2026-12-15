@@ -3,6 +3,8 @@ package it.andrea.karaokelyricseditor;
 import java.io.File;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
@@ -38,6 +40,7 @@ public class MainController {
 	@FXML private Button btnSave;
 	@FXML private Button btnSaveAs;
 	@FXML private Button btnAddTimestamp;
+	@FXML private Button btnRemoveTimestamp;
 	
 	@FXML private ComboBox<String> fontSizeCombo;
 	
@@ -69,6 +72,7 @@ public class MainController {
         btnSave.setDisable(true);
         btnSaveAs.setDisable(true);
         btnAddTimestamp.setDisable(true);
+        btnRemoveTimestamp.setDisable(true);
         lyricsArea.setDisable(true);
         btnPlay.setDisable(true);
         btnStop.setDisable(true);
@@ -158,6 +162,7 @@ public class MainController {
         	btnSave.setDisable(false);
         	btnSaveAs.setDisable(false);
         	btnAddTimestamp.setDisable(false);
+                btnRemoveTimestamp.setDisable(false);
         	lyricsArea.setDisable(false);
         	btnPlay.setDisable(false);
         	btnStop.setDisable(false);
@@ -321,6 +326,43 @@ public class MainController {
         }
 
         lyricsArea.requestFocus();
+        Platform.runLater(() -> lyricsArea.setScrollTop(scrollTop));
+    }
+
+    @FXML
+    private void onRemoveTimestamp() {
+        double scrollTop = lyricsArea.getScrollTop();
+        String text = lyricsArea.getText();
+        int caret = lyricsArea.getCaretPosition();
+        int previousLineBreak = caret == 0 ? -1 : text.lastIndexOf('\n', caret - 1);
+        int lineStart = previousLineBreak + 1;
+        int lineEnd = text.indexOf('\n', lineStart);
+        if (lineEnd == -1) {
+            lineEnd = text.length();
+        }
+
+        Matcher timestampMatcher = Pattern.compile("^([ \\t]*)\\[\\d{2}:\\d{2}\\]")
+                .matcher(text.substring(lineStart, lineEnd));
+        if (!timestampMatcher.find()) {
+            statusLabel.setText(resources.getString("statusLabel.noTimestampOnLine"));
+            lyricsArea.requestFocus();
+            Platform.runLater(() -> lyricsArea.setScrollTop(scrollTop));
+            return;
+        }
+
+        int timestampStart = lineStart + timestampMatcher.group(1).length();
+        int timestampEnd = timestampStart + 7;
+        StringBuilder updatedText = new StringBuilder(text);
+        updatedText.delete(timestampStart, timestampEnd);
+        lyricsArea.setText(updatedText.toString());
+
+        int updatedCaret = caret < timestampStart
+                ? caret
+                : Math.max(timestampStart, caret - (timestampEnd - timestampStart));
+        lyricsArea.positionCaret(updatedCaret);
+        lyricsArea.requestFocus();
+        statusLabel.setText(resources.getString("statusLabel.timestampRemoved"));
+
         Platform.runLater(() -> lyricsArea.setScrollTop(scrollTop));
     }
 
