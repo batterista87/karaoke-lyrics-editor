@@ -3,6 +3,8 @@ package it.andrea.karaokelyricseditor;
 import java.io.File;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.regex.Matcher;
@@ -390,7 +392,8 @@ public class MainController {
 
     @FXML
     private void onSaveLyrics3v2() {
-        if (currentMp3 == null) {
+        if (currentMp3 == null || !currentMp3.isFile()) {
+            statusLabel.setText(resources.getString("statusLabel.lyrics3v2SourceMissing"));
             return;
         }
 
@@ -415,14 +418,26 @@ public class MainController {
         }
 
         try {
-            if (Files.isSameFile(currentMp3.toPath(), outputMp3.toPath())) {
+            Path inputPath = currentMp3.toPath().toAbsolutePath().normalize();
+            Path outputPath = outputMp3.toPath().toAbsolutePath().normalize();
+            if (!Files.isRegularFile(inputPath)) {
+                statusLabel.setText(resources.getString("statusLabel.lyrics3v2SourceMissing"));
+                return;
+            }
+            if (inputPath.equals(outputPath) || Files.isSameFile(inputPath, outputPath)) {
                 statusLabel.setText(resources.getString("statusLabel.lyrics3v2MustBeCopy"));
                 return;
             }
 
-            Lyrics3v2Writer.writeLyrics(currentMp3.toPath(), outputMp3.toPath(), lyricsArea.getText());
+            Lyrics3v2Writer.writeLyrics(inputPath, outputPath, lyricsArea.getText());
             statusLabel.setText(resources.getString("statusLabel.savedLyrics3v2") + " "
                     + outputMp3.getAbsolutePath());
+        } catch (NoSuchFileException e) {
+            if (!currentMp3.isFile()) {
+                statusLabel.setText(resources.getString("statusLabel.lyrics3v2SourceMissing"));
+            } else {
+                statusLabel.setText(resources.getString("statusLabel.errorSaving") + " " + e.getMessage());
+            }
         } catch (FileSystemException e) {
             e.printStackTrace();
             statusLabel.setText(resources.getString("statusLabel.errorLyrics3v2FileInUse"));
