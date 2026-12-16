@@ -209,16 +209,29 @@ public final class Lyrics3v2Writer {
     private static void replaceFile(Path destination, byte[] data) throws IOException {
         Path absoluteDestination = destination.toAbsolutePath();
         Path temporaryFile = Files.createTempFile(absoluteDestination.getParent(), "lyrics3v2-", ".tmp");
+        IOException failure = null;
         try {
             Files.write(temporaryFile, data);
-            try {
-                Files.move(temporaryFile, absoluteDestination,
-                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temporaryFile, absoluteDestination, StandardCopyOption.REPLACE_EXISTING);
-            }
+            Files.move(temporaryFile, absoluteDestination,
+                    StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException e) {
+            failure = new IOException(
+                    "This file system does not support safe atomic replacement; the original MP3 was left unchanged.",
+                    e);
+            throw failure;
+        } catch (IOException e) {
+            failure = e;
+            throw e;
         } finally {
-            Files.deleteIfExists(temporaryFile);
+            try {
+                Files.deleteIfExists(temporaryFile);
+            } catch (IOException cleanupFailure) {
+                if (failure != null) {
+                    failure.addSuppressed(cleanupFailure);
+                } else {
+                    throw cleanupFailure;
+                }
+            }
         }
     }
 }
