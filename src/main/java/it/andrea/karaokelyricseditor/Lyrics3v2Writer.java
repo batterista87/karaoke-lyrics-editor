@@ -30,8 +30,8 @@ public final class Lyrics3v2Writer {
     private Lyrics3v2Writer() {
     }
 
-    public static void writeLyrics(Path mp3Path, String lyrics) throws IOException {
-        byte[] original = Files.readAllBytes(mp3Path);
+    public static void writeLyrics(Path inputMp3Path, Path outputMp3Path, String lyrics) throws IOException {
+        byte[] original = Files.readAllBytes(inputMp3Path);
         boolean hasId3v1 = hasId3v1Tag(original);
         int id3v1Start = hasId3v1 ? original.length - ID3V1_LENGTH : original.length;
         int existingLyricsStart = findLyricsBlockStart(original, id3v1Start);
@@ -53,7 +53,7 @@ public final class Lyrics3v2Writer {
         output.write(original, 0, audioEnd);
         output.write(lyricsBlock);
         output.write(id3v1);
-        replaceFile(mp3Path, output.toByteArray());
+        replaceFile(outputMp3Path, output.toByteArray());
     }
 
     private static byte[] buildLyricsBlock(String lyrics) throws IOException {
@@ -216,7 +216,7 @@ public final class Lyrics3v2Writer {
                     StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (AtomicMoveNotSupportedException e) {
             failure = new IOException(
-                    "This file system does not support safe atomic replacement; the original MP3 was left unchanged.",
+                    "This file system does not support safe atomic replacement; the destination file was left unchanged.",
                     e);
             throw failure;
         } catch (IOException e) {

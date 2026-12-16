@@ -2,6 +2,7 @@ package it.andrea.karaokelyricseditor;
 
 import java.io.File;
 import java.nio.file.FileSystemException;
+import java.nio.file.Files;
 import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.regex.Matcher;
@@ -62,21 +63,6 @@ public class MainController {
     private MediaPlayer mediaPlayer;
     private boolean sliderBeingDragged = false;
     private boolean blockTyping = false;
-
-    private static final class PlaybackState {
-        private final double positionSeconds;
-        private final double rate;
-        private final MediaPlayer.Status status;
-        private final boolean blockTyping;
-
-        private PlaybackState(MediaPlayer player, boolean blockTyping) {
-            double position = player.getCurrentTime().toSeconds();
-            this.positionSeconds = Double.isFinite(position) && position > 0 ? position : 0;
-            this.rate = player.getRate();
-            this.status = player.getStatus();
-            this.blockTyping = blockTyping;
-        }
-    }
 
     @FXML
     public void initialize() {
@@ -213,24 +199,16 @@ public class MainController {
     }
 
     private void loadPlayer(File file) {
-        loadPlayer(file, null, null);
-    }
-
-    private void loadPlayer(File file, PlaybackState playbackState, String statusAfterReady) {
         try {
             if (mediaPlayer != null) {
                 mediaPlayer.dispose();
             }
 
             Media media = new Media(file.toURI().toString());
-            MediaPlayer loadedPlayer = new MediaPlayer(media);
-            mediaPlayer = loadedPlayer;
+            mediaPlayer = new MediaPlayer(media);
 
             // Aggiorna slider durante la riproduzione
-            loadedPlayer.currentTimeProperty().addListener((obs, oldTime, newTime) -> {
-                if (mediaPlayer != loadedPlayer) {
-                    return;
-                }
+            mediaPlayer.currentTimeProperty().addListener((obs, oldTime, newTime) -> {
                 if (!sliderBeingDragged) {
                     progressSlider.setValue(newTime.toSeconds());
                 }
@@ -238,29 +216,16 @@ public class MainController {
             });
 
             // Imposta durata quando disponibile
-            loadedPlayer.setOnReady(() -> {
-                if (mediaPlayer != loadedPlayer) {
-                    return;
-                }
-                double total = loadedPlayer.getMedia().getDuration().toSeconds();
+            mediaPlayer.setOnReady(() -> {
+                double total = mediaPlayer.getMedia().getDuration().toSeconds();
                 progressSlider.setMax(total);
-                if (playbackState == null) {
-                    timeLabel.setText("00:00");
-                } else {
-                    restorePlaybackState(loadedPlayer, playbackState, total);
-                }
-                if (statusAfterReady != null) {
-                    statusLabel.setText(statusAfterReady);
-                }
+                timeLabel.setText("00:00");
             });
 
-            loadedPlayer.setOnEndOfMedia(() -> {
-                if (mediaPlayer != loadedPlayer) {
-                    return;
-                }
+            mediaPlayer.setOnEndOfMedia(() -> {
                 blockTyping = false;
-                loadedPlayer.pause();
-                loadedPlayer.seek(Duration.ZERO);
+                mediaPlayer.pause();
+                mediaPlayer.seek(Duration.ZERO);
             });
 
             // Permetti di spostare lo slider
@@ -274,35 +239,6 @@ public class MainController {
             e.printStackTrace();
             statusLabel.setText(resources.getString("statusLabel.errorPlayer") + " " + e.getMessage());
         }
-    }
-
-    private void restorePlaybackState(MediaPlayer player, PlaybackState playbackState, double durationSeconds) {
-        double positionSeconds = playbackState.positionSeconds;
-        if (Double.isFinite(durationSeconds) && durationSeconds >= 0) {
-            positionSeconds = Math.min(positionSeconds, durationSeconds);
-        }
-        Duration position = Duration.seconds(positionSeconds);
-        player.setRate(playbackState.rate);
-
-        switch (playbackState.status) {
-            case PLAYING:
-            case STALLED:
-                player.seek(position);
-                player.play();
-                break;
-            case PAUSED:
-                player.seek(position);
-                player.pause();
-                break;
-            case STOPPED:
-                player.stop();
-                player.seek(position);
-                break;
-            default:
-                player.seek(position);
-                break;
-        }
-        blockTyping = playbackState.blockTyping;
     }
 
     @FXML
@@ -454,27 +390,46 @@ public class MainController {
 
     @FXML
     private void onSaveLyrics3v2() {
-        if (currentMp3 == null || mediaPlayer == null) {
+        if (currentMp3 == null) {
             return;
         }
 
-        PlaybackState playbackState = new PlaybackState(mediaPlayer, blockTyping);
-        MediaPlayer playerToDispose = mediaPlayer;
-        mediaPlayer = null;
-        String resultMessage;
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle(resources.getString("menu.file.saveLyrics3v2.choose"));
+        fileChooser.getExtensionFilters().add(
+                new FileChooser.ExtensionFilter("MP3 Files", "*.mp3")
+        );
+        if (currentMp3.exists() && currentMp3.getParentFile() != null) {
+            fileChooser.setInitialDirectory(currentMp3.getParentFile());
+        }
+
+        String fileName = currentMp3.getName();
+        int extensionStart = fileName.lastIndexOf('.');
+        String baseName = extensionStart > 0 ? fileName.substring(0, extensionStart) : fileName;
+        fileChooser.setInitialFileName(baseName + "_lyrics3v2_test.mp3");
+
+        File outputMp3 = fileChooser.showSaveDialog(statusLabel.getScene().getWindow());
+        if (outputMp3 == null) {
+            statusLabel.setText(resources.getString("statusLabel.abortSave"));
+            return;
+        }
+
         try {
-            playerToDispose.dispose();
-            Lyrics3v2Writer.writeLyrics(currentMp3.toPath(), lyricsArea.getText());
-            resultMessage = resources.getString("statusLabel.savedLyrics3v2") + " "
-                    + currentMp3.getAbsolutePath();
+            if (Files.isSameFile(currentMp3.toPath(), outputMp3.toPath())) {
+                statusLabel.setText(resources.getString("statusLabel.lyrics3v2MustBeCopy"));
+                return;
+            }
+
+            Lyrics3v2Writer.writeLyrics(currentMp3.toPath(), outputMp3.toPath(), lyricsArea.getText());
+            statusLabel.setText(resources.getString("statusLabel.savedLyrics3v2") + " "
+                    + outputMp3.getAbsolutePath());
         } catch (FileSystemException e) {
             e.printStackTrace();
-            resultMessage = resources.getString("statusLabel.errorLyrics3v2FileInUse");
+            statusLabel.setText(resources.getString("statusLabel.errorLyrics3v2FileInUse"));
         } catch (Exception e) {
             e.printStackTrace();
-            resultMessage = resources.getString("statusLabel.errorSaving") + " " + e.getMessage();
+            statusLabel.setText(resources.getString("statusLabel.errorSaving") + " " + e.getMessage());
         }
-        loadPlayer(currentMp3, playbackState, resultMessage);
     }
     
     @FXML
