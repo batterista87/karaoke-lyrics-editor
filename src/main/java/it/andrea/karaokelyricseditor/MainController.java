@@ -39,6 +39,7 @@ public class MainController {
 	
 	@FXML private Button btnSave;
 	@FXML private Button btnSaveAs;
+	@FXML private Button btnSaveLyrics3v2;
 	@FXML private Button btnAddTimestamp;
 	@FXML private Button btnRemoveTimestamp;
 	
@@ -71,6 +72,7 @@ public class MainController {
         mnuLyricsUppercase.setDisable(true);
         btnSave.setDisable(true);
         btnSaveAs.setDisable(true);
+        btnSaveLyrics3v2.setDisable(true);
         btnAddTimestamp.setDisable(true);
         btnRemoveTimestamp.setDisable(true);
         lyricsArea.setDisable(true);
@@ -161,6 +163,7 @@ public class MainController {
         	mnuLyricsUppercase.setDisable(false);
         	btnSave.setDisable(false);
         	btnSaveAs.setDisable(false);
+                btnSaveLyrics3v2.setDisable(false);
         	btnAddTimestamp.setDisable(false);
                 btnRemoveTimestamp.setDisable(false);
         	lyricsArea.setDisable(false);
@@ -377,6 +380,18 @@ public class MainController {
         try {
             LyricsWriter.writeLyrics(currentMp3.getAbsolutePath(), currentMp3.getAbsolutePath(), text);
             statusLabel.setText(resources.getString("statusLabel.saved") + " " + currentMp3.getAbsolutePath());
+        } catch (Exception e) {
+            e.printStackTrace();
+            statusLabel.setText(resources.getString("statusLabel.errorSaving") + " " + e.getMessage());
+        }
+    }
+
+    @FXML
+    private void onSaveLyrics3v2() {
+        try {
+            Lyrics3v2Writer.writeLyrics(currentMp3.toPath(), lyricsArea.getText());
+            statusLabel.setText(resources.getString("statusLabel.savedLyrics3v2") + " "
+                    + currentMp3.getAbsolutePath());
         } catch (Exception e) {
             e.printStackTrace();
             statusLabel.setText(resources.getString("statusLabel.errorSaving") + " " + e.getMessage());
