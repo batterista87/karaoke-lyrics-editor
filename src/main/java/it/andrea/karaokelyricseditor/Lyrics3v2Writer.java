@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
@@ -11,6 +12,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -31,6 +33,14 @@ public final class Lyrics3v2Writer {
     }
 
     public static void writeLyrics(Path inputMp3Path, Path outputMp3Path, String lyrics) throws IOException {
+        replaceFile(outputMp3Path, buildMp3(inputMp3Path, lyrics));
+    }
+
+    public static void writeLyricsInPlace(Path mp3Path, String lyrics) throws IOException {
+        replaceFileInPlace(mp3Path, buildMp3(mp3Path, lyrics));
+    }
+
+    private static byte[] buildMp3(Path inputMp3Path, String lyrics) throws IOException {
         byte[] original = Files.readAllBytes(inputMp3Path);
         boolean hasId3v1 = hasId3v1Tag(original);
         int id3v1Start = hasId3v1 ? original.length - ID3V1_LENGTH : original.length;
@@ -53,7 +63,7 @@ public final class Lyrics3v2Writer {
         output.write(original, 0, audioEnd);
         output.write(lyricsBlock);
         output.write(id3v1);
-        replaceFile(outputMp3Path, output.toByteArray());
+        return output.toByteArray();
     }
 
     private static byte[] buildLyricsBlock(String lyrics) throws IOException {
@@ -232,6 +242,117 @@ public final class Lyrics3v2Writer {
                     throw cleanupFailure;
                 }
             }
+        }
+
+    }
+
+    private static void replaceFileInPlace(Path destination, byte[] data) throws IOException {
+        Path absoluteDestination = destination.toRealPath();
+        Path parent = absoluteDestination.getParent();
+        if (parent == null) {
+            throw new IOException("The MP3 file does not have a parent directory.");
+        }
+
+        Path temporaryFile = Files.createTempFile(parent, "lyrics3v2-", ".tmp");
+        Path backupFile = null;
+        boolean keepBackup = false;
+        IOException failure = null;
+        try {
+            writeAndSync(temporaryFile, data);
+            backupFile = Files.createTempFile(parent, "lyrics3v2-backup-", ".bak");
+            Files.copy(absoluteDestination, backupFile, StandardCopyOption.REPLACE_EXISTING);
+            syncFile(backupFile);
+
+            try {
+                writeFileContents(absoluteDestination, data);
+                if (Files.mismatch(temporaryFile, absoluteDestination) != -1) {
+                    throw new IOException("The in-place Lyrics3v2 write could not be verified.");
+                }
+            } catch (IOException replacementFailure) {
+                try {
+                    if (!Files.exists(absoluteDestination)
+                            || Files.mismatch(backupFile, absoluteDestination) != -1) {
+                        writeFileContents(absoluteDestination, Files.readAllBytes(backupFile));
+                    }
+                    if (Files.mismatch(backupFile, absoluteDestination) != -1) {
+                        throw new IOException("The original MP3 restore could not be verified.");
+                    }
+                } catch (IOException restoreFailure) {
+                    keepBackup = true;
+                    IOException unrecoveredFailure = new IOException(
+                            "The in-place save failed and the original could not be restored. "
+                                    + "The recovery copy is at: " + backupFile,
+                            replacementFailure);
+                    unrecoveredFailure.addSuppressed(restoreFailure);
+                    throw unrecoveredFailure;
+                }
+                throw new IOException("The in-place save failed; the original MP3 was preserved.",
+                        replacementFailure);
+            }
+        } catch (IOException e) {
+            failure = e;
+            throw e;
+        } finally {
+            IOException cleanupFailure = null;
+            boolean temporaryRemains = false;
+            boolean backupRemains = false;
+            try {
+                Files.deleteIfExists(temporaryFile);
+            } catch (IOException e) {
+                cleanupFailure = e;
+                temporaryRemains = true;
+            }
+
+            if (backupFile != null && !keepBackup) {
+                try {
+                    Files.deleteIfExists(backupFile);
+                } catch (IOException e) {
+                    if (cleanupFailure == null) {
+                        cleanupFailure = e;
+                    } else {
+                        cleanupFailure.addSuppressed(e);
+                    }
+                    backupRemains = true;
+                }
+            }
+
+            if (cleanupFailure != null) {
+                if (failure != null) {
+                    failure.addSuppressed(cleanupFailure);
+                } else {
+                    String remainingFiles = temporaryRemains ? temporaryFile.toString() : "";
+                    if (backupRemains) {
+                        remainingFiles = remainingFiles.isEmpty()
+                                ? backupFile.toString()
+                                : remainingFiles + ", " + backupFile;
+                    }
+                    throw new IOException(
+                            "The Lyrics3v2 save completed, but temporary files remain: " + remainingFiles,
+                            cleanupFailure);
+                }
+            }
+        }
+    }
+
+    private static void writeAndSync(Path path, byte[] data) throws IOException {
+        Files.write(path, data, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+        syncFile(path);
+    }
+
+    private static void writeFileContents(Path path, byte[] data) throws IOException {
+        try (FileChannel channel = FileChannel.open(path, StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+            ByteBuffer contents = ByteBuffer.wrap(data);
+            while (contents.hasRemaining()) {
+                channel.write(contents);
+            }
+            channel.force(true);
+        }
+    }
+
+    private static void syncFile(Path path) throws IOException {
+        try (FileChannel channel = FileChannel.open(path, StandardOpenOption.WRITE)) {
+            channel.force(true);
         }
     }
 }

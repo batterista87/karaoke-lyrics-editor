@@ -126,6 +126,10 @@
 					        onAction="#onSaveLyrics3v2"
 					        fx:id="btnSaveLyrics3v2"/>
 
+					<Button text="%button.saveLyrics3v2Current"
+					        onAction="#onSaveLyrics3v2Current"
+					        fx:id="btnSaveLyrics3v2Current"/>
+
 					<Button text="%button.saveAs" onAction="#onSaveAs" contentDisplay="GRAPHIC_ONLY" fx:id="btnSaveAs">
 					    <graphic>
 					        <ImageView fitWidth="18" fitHeight="18" preserveRatio="true">

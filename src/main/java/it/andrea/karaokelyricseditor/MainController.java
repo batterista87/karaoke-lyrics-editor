@@ -1,6 +1,7 @@
 package it.andrea.karaokelyricseditor;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -44,6 +45,7 @@ public class MainController {
 	@FXML private Button btnSave;
 	@FXML private Button btnSaveAs;
 	@FXML private Button btnSaveLyrics3v2;
+	@FXML private Button btnSaveLyrics3v2Current;
 	@FXML private Button btnAddTimestamp;
 	@FXML private Button btnRemoveTimestamp;
 	
@@ -77,6 +79,7 @@ public class MainController {
         btnSave.setDisable(true);
         btnSaveAs.setDisable(true);
         btnSaveLyrics3v2.setDisable(true);
+        btnSaveLyrics3v2Current.setDisable(true);
         btnAddTimestamp.setDisable(true);
         btnRemoveTimestamp.setDisable(true);
         lyricsArea.setDisable(true);
@@ -168,6 +171,7 @@ public class MainController {
         	btnSave.setDisable(false);
         	btnSaveAs.setDisable(false);
                 btnSaveLyrics3v2.setDisable(false);
+                btnSaveLyrics3v2Current.setDisable(false);
         	btnAddTimestamp.setDisable(false);
                 btnRemoveTimestamp.setDisable(false);
         	lyricsArea.setDisable(false);
@@ -386,6 +390,24 @@ public class MainController {
             statusLabel.setText(resources.getString("statusLabel.saved") + " " + currentMp3.getAbsolutePath());
         } catch (Exception e) {
             e.printStackTrace();
+            statusLabel.setText(resources.getString("statusLabel.errorSaving") + " " + e.getMessage());
+        }
+    }
+
+    @FXML
+    private void onSaveLyrics3v2Current() {
+        if (currentMp3 == null || !currentMp3.isFile()) {
+            statusLabel.setText(resources.getString("statusLabel.lyrics3v2SourceMissing"));
+            return;
+        }
+
+        try {
+            Lyrics3v2Writer.writeLyricsInPlace(currentMp3.toPath(), lyricsArea.getText());
+            statusLabel.setText(resources.getString("statusLabel.savedLyrics3v2Current") + " "
+                    + currentMp3.getAbsolutePath());
+        } catch (NoSuchFileException e) {
+            statusLabel.setText(resources.getString("statusLabel.lyrics3v2SourceMissing"));
+        } catch (IOException e) {
             statusLabel.setText(resources.getString("statusLabel.errorSaving") + " " + e.getMessage());
         }
     }
