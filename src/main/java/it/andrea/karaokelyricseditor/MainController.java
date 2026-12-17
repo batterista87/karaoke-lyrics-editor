@@ -2,6 +2,7 @@ package it.andrea.karaokelyricseditor;
 
 import java.io.File;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -12,11 +13,16 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextArea;
+import javafx.scene.layout.VBox;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
 import javafx.scene.text.Font;
@@ -36,6 +42,7 @@ public class MainController {
 	@FXML private MenuItem mnuSaveAs;
 	@FXML private MenuItem mnuRemoveTimestamps;
 	@FXML private MenuItem mnuLyricsUppercase;
+	@FXML private MenuItem mnuNormalizeLyrics;
 	
 	@FXML private Button btnSave;
 	@FXML private Button btnSaveAs;
@@ -69,6 +76,7 @@ public class MainController {
         mnuSaveAs.setDisable(true);
         mnuRemoveTimestamps.setDisable(true);
         mnuLyricsUppercase.setDisable(true);
+        mnuNormalizeLyrics.setDisable(true);
         btnSave.setDisable(true);
         btnSaveAs.setDisable(true);
         btnAddTimestamp.setDisable(true);
@@ -159,6 +167,7 @@ public class MainController {
         	mnuSaveAs.setDisable(false);
         	mnuRemoveTimestamps.setDisable(false);
         	mnuLyricsUppercase.setDisable(false);
+            mnuNormalizeLyrics.setDisable(false);
         	btnSave.setDisable(false);
         	btnSaveAs.setDisable(false);
         	btnAddTimestamp.setDisable(false);
@@ -462,6 +471,50 @@ public class MainController {
         }
         lyricsArea.setText(lyricsArea.getText().toUpperCase());
         statusLabel.setText(resources.getString("statusLabel.lyricsUppercase"));
+    }
+
+    @FXML
+    private void onNormalizeLyrics() {
+        CheckBox replaceApostrophes = new CheckBox(resources.getString("dialog.normalizeLyrics.replaceApostrophe"));
+        CheckBox removeAccents = new CheckBox(resources.getString("dialog.normalizeLyrics.removeAccents"));
+        CheckBox trimLines = new CheckBox(resources.getString("dialog.normalizeLyrics.trimLines"));
+        CheckBox removePunctuation = new CheckBox(resources.getString("dialog.normalizeLyrics.removePunctuation"));
+        replaceApostrophes.setSelected(true);
+        removeAccents.setSelected(true);
+        trimLines.setSelected(true);
+        removePunctuation.setSelected(true);
+
+        ButtonType applyButton = new ButtonType(
+                resources.getString("dialog.normalizeLyrics.apply"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelButton = new ButtonType(
+                resources.getString("dialog.normalizeLyrics.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle(resources.getString("dialog.normalizeLyrics.title"));
+        dialog.initOwner(lyricsArea.getScene().getWindow());
+        dialog.getDialogPane().setContent(new VBox(10,
+                replaceApostrophes, removeAccents, trimLines, removePunctuation));
+        dialog.getDialogPane().getButtonTypes().addAll(applyButton, cancelButton);
+
+        Optional<ButtonType> result = dialog.showAndWait();
+        if (result.isEmpty() || result.get() != applyButton) {
+            return;
+        }
+
+        double scrollTop = lyricsArea.getScrollTop();
+        int caretPosition = lyricsArea.getCaretPosition();
+        String originalText = lyricsArea.getText();
+        String normalizedText = LyricsTextNormalizer.normalize(
+                originalText,
+                replaceApostrophes.isSelected(),
+                removeAccents.isSelected(),
+                trimLines.isSelected(),
+                removePunctuation.isSelected());
+        if (!normalizedText.equals(originalText)) {
+            lyricsArea.setText(normalizedText);
+            lyricsArea.positionCaret(Math.min(caretPosition, normalizedText.length()));
+            statusLabel.setText(resources.getString("statusLabel.lyricsNormalized"));
+            Platform.runLater(() -> lyricsArea.setScrollTop(scrollTop));
+        }
     }
 
     /**

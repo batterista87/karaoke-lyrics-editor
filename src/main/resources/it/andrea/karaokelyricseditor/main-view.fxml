@@ -66,6 +66,8 @@
 				                <ImageView fitHeight="16" fitWidth="16" preserveRatio="true"/>
 				            </graphic>
 			            </MenuItem>
+
+			            <MenuItem text="%menu.edit.normalizeLyrics" onAction="#onNormalizeLyrics" fx:id="mnuNormalizeLyrics"/>
 				    </Menu>
 				    
 				    <!-- MENU LANGUAGE -->
