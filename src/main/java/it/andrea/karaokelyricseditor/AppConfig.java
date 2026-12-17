@@ -4,6 +4,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 
 public class AppConfig {
@@ -71,6 +73,32 @@ public class AppConfig {
 
     public void setInt(String key, int value) {
         set(key, String.valueOf(value));
+    }
+
+    public List<TextReplacement> getTextReplacements() {
+        int count = getInt("lyrics.replacements.count", 0);
+        List<TextReplacement> replacements = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            String find = props.getProperty("lyrics.replacements." + i + ".find", "");
+            String replacement = props.getProperty("lyrics.replacements." + i + ".replacement", "");
+            if (!find.isEmpty()) {
+                replacements.add(new TextReplacement(find, replacement));
+            }
+        }
+        return replacements;
+    }
+
+    public void setTextReplacements(List<TextReplacement> replacements) {
+        props.keySet().removeIf(key -> key instanceof String stringKey
+                && (stringKey.equals("lyrics.replacements.count")
+                        || stringKey.startsWith("lyrics.replacements.")));
+        props.setProperty("lyrics.replacements.count", String.valueOf(replacements.size()));
+        for (int i = 0; i < replacements.size(); i++) {
+            TextReplacement replacement = replacements.get(i);
+            props.setProperty("lyrics.replacements." + i + ".find", replacement.find());
+            props.setProperty("lyrics.replacements." + i + ".replacement", replacement.replacement());
+        }
+        save();
     }
 
 }

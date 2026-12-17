@@ -1,6 +1,7 @@
 package it.andrea.karaokelyricseditor;
 
 import java.io.File;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.ResourceBundle;
@@ -8,6 +9,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import javafx.application.Platform;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -21,7 +24,11 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Slider;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.cell.TextFieldTableCell;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
@@ -475,14 +482,47 @@ public class MainController {
 
     @FXML
     private void onNormalizeLyrics() {
-        CheckBox replaceApostrophes = new CheckBox(resources.getString("dialog.normalizeLyrics.replaceApostrophe"));
-        CheckBox removeAccents = new CheckBox(resources.getString("dialog.normalizeLyrics.removeAccents"));
         CheckBox trimLines = new CheckBox(resources.getString("dialog.normalizeLyrics.trimLines"));
-        CheckBox removePunctuation = new CheckBox(resources.getString("dialog.normalizeLyrics.removePunctuation"));
-        replaceApostrophes.setSelected(true);
-        removeAccents.setSelected(true);
         trimLines.setSelected(true);
-        removePunctuation.setSelected(true);
+
+        TableView<ReplacementEntry> replacementsTable = new TableView<>();
+        replacementsTable.setEditable(true);
+        replacementsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        replacementsTable.setPrefHeight(240);
+
+        TableColumn<ReplacementEntry, String> findColumn =
+                new TableColumn<>(resources.getString("dialog.normalizeLyrics.find"));
+        findColumn.setCellValueFactory(cell -> cell.getValue().findProperty());
+        findColumn.setCellFactory(TextFieldTableCell.forTableColumn());
+        findColumn.setOnEditCommit(event -> event.getRowValue().setFind(event.getNewValue()));
+
+        TableColumn<ReplacementEntry, String> replacementColumn =
+                new TableColumn<>(resources.getString("dialog.normalizeLyrics.replaceWith"));
+        replacementColumn.setCellValueFactory(cell -> cell.getValue().replacementProperty());
+        replacementColumn.setCellFactory(TextFieldTableCell.forTableColumn());
+        replacementColumn.setOnEditCommit(
+                event -> event.getRowValue().setReplacement(event.getNewValue()));
+
+        replacementsTable.getColumns().addAll(findColumn, replacementColumn);
+        for (TextReplacement replacement : appConfig.getTextReplacements()) {
+            replacementsTable.getItems().add(new ReplacementEntry(replacement));
+        }
+
+        Button addEntryButton = new Button(resources.getString("dialog.normalizeLyrics.add"));
+        addEntryButton.setOnAction(event -> {
+            int newIndex = replacementsTable.getItems().size();
+            replacementsTable.getItems().add(new ReplacementEntry("", ""));
+            replacementsTable.getSelectionModel().select(newIndex);
+            replacementsTable.edit(newIndex, findColumn);
+        });
+
+        Button removeEntryButton = new Button(resources.getString("dialog.normalizeLyrics.remove"));
+        removeEntryButton.setOnAction(event -> {
+            int selectedIndex = replacementsTable.getSelectionModel().getSelectedIndex();
+            if (selectedIndex >= 0) {
+                replacementsTable.getItems().remove(selectedIndex);
+            }
+        });
 
         ButtonType applyButton = new ButtonType(
                 resources.getString("dialog.normalizeLyrics.apply"), ButtonBar.ButtonData.OK_DONE);
@@ -491,8 +531,9 @@ public class MainController {
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle(resources.getString("dialog.normalizeLyrics.title"));
         dialog.initOwner(lyricsArea.getScene().getWindow());
-        dialog.getDialogPane().setContent(new VBox(10,
-                replaceApostrophes, removeAccents, trimLines, removePunctuation));
+        dialog.getDialogPane().setContent(new VBox(10, trimLines, replacementsTable,
+                new HBox(8, addEntryButton, removeEntryButton)));
+        dialog.getDialogPane().setPrefWidth(560);
         dialog.getDialogPane().getButtonTypes().addAll(applyButton, cancelButton);
 
         Optional<ButtonType> result = dialog.showAndWait();
@@ -500,20 +541,60 @@ public class MainController {
             return;
         }
 
+        replacementsTable.edit(-1, null);
+        List<TextReplacement> replacementRules = replacementsTable.getItems().stream()
+                .map(ReplacementEntry::toTextReplacement)
+                .filter(replacement -> !replacement.find().isEmpty())
+                .toList();
+        appConfig.setTextReplacements(replacementRules);
+        statusLabel.setText(resources.getString("statusLabel.lyricsNormalized"));
+
         double scrollTop = lyricsArea.getScrollTop();
         int caretPosition = lyricsArea.getCaretPosition();
         String originalText = lyricsArea.getText();
         String normalizedText = LyricsTextNormalizer.normalize(
                 originalText,
-                replaceApostrophes.isSelected(),
-                removeAccents.isSelected(),
-                trimLines.isSelected(),
-                removePunctuation.isSelected());
+                replacementRules,
+                trimLines.isSelected());
         if (!normalizedText.equals(originalText)) {
             lyricsArea.setText(normalizedText);
             lyricsArea.positionCaret(Math.min(caretPosition, normalizedText.length()));
             statusLabel.setText(resources.getString("statusLabel.lyricsNormalized"));
             Platform.runLater(() -> lyricsArea.setScrollTop(scrollTop));
+        }
+    }
+
+    private static final class ReplacementEntry {
+        private final StringProperty find = new SimpleStringProperty();
+        private final StringProperty replacement = new SimpleStringProperty();
+
+        private ReplacementEntry(TextReplacement replacement) {
+            this(replacement.find(), replacement.replacement());
+        }
+
+        private ReplacementEntry(String find, String replacement) {
+            this.find.set(find);
+            this.replacement.set(replacement);
+        }
+
+        private StringProperty findProperty() {
+            return find;
+        }
+
+        private StringProperty replacementProperty() {
+            return replacement;
+        }
+
+        private void setFind(String value) {
+            find.set(value);
+        }
+
+        private void setReplacement(String value) {
+            replacement.set(value);
+        }
+
+        private TextReplacement toTextReplacement() {
+            return new TextReplacement(find.get(), replacement.get());
         }
     }
 
