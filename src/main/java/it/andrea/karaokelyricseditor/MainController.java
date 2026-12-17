@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.function.BiConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -20,14 +21,16 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Slider;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
-import javafx.scene.control.cell.TextFieldTableCell;
+import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.media.Media;
@@ -486,22 +489,19 @@ public class MainController {
         trimLines.setSelected(true);
 
         TableView<ReplacementEntry> replacementsTable = new TableView<>();
-        replacementsTable.setEditable(true);
         replacementsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         replacementsTable.setPrefHeight(240);
 
         TableColumn<ReplacementEntry, String> findColumn =
                 new TableColumn<>(resources.getString("dialog.normalizeLyrics.find"));
         findColumn.setCellValueFactory(cell -> cell.getValue().findProperty());
-        findColumn.setCellFactory(TextFieldTableCell.forTableColumn());
-        findColumn.setOnEditCommit(event -> event.getRowValue().setFind(event.getNewValue()));
+        findColumn.setCellFactory(column -> createReplacementCell(ReplacementEntry::setFind));
 
         TableColumn<ReplacementEntry, String> replacementColumn =
                 new TableColumn<>(resources.getString("dialog.normalizeLyrics.replaceWith"));
         replacementColumn.setCellValueFactory(cell -> cell.getValue().replacementProperty());
-        replacementColumn.setCellFactory(TextFieldTableCell.forTableColumn());
-        replacementColumn.setOnEditCommit(
-                event -> event.getRowValue().setReplacement(event.getNewValue()));
+        replacementColumn.setCellFactory(
+                column -> createReplacementCell(ReplacementEntry::setReplacement));
 
         replacementsTable.getColumns().addAll(findColumn, replacementColumn);
         for (TextReplacement replacement : appConfig.getTextReplacements()) {
@@ -513,7 +513,7 @@ public class MainController {
             int newIndex = replacementsTable.getItems().size();
             replacementsTable.getItems().add(new ReplacementEntry("", ""));
             replacementsTable.getSelectionModel().select(newIndex);
-            replacementsTable.edit(newIndex, findColumn);
+            replacementsTable.scrollTo(newIndex);
         });
 
         Button removeEntryButton = new Button(resources.getString("dialog.normalizeLyrics.remove"));
@@ -541,7 +541,6 @@ public class MainController {
             return;
         }
 
-        replacementsTable.edit(-1, null);
         List<TextReplacement> replacementRules = replacementsTable.getItems().stream()
                 .map(ReplacementEntry::toTextReplacement)
                 .filter(replacement -> !replacement.find().isEmpty())
@@ -562,6 +561,40 @@ public class MainController {
             statusLabel.setText(resources.getString("statusLabel.lyricsNormalized"));
             Platform.runLater(() -> lyricsArea.setScrollTop(scrollTop));
         }
+    }
+
+    private TableCell<ReplacementEntry, String> createReplacementCell(
+            BiConsumer<ReplacementEntry, String> valueSetter) {
+        return new TableCell<>() {
+            private final TextField textField = new TextField();
+            private boolean updatingTextField;
+
+            {
+                setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+                textField.setMaxWidth(Double.MAX_VALUE);
+                textField.textProperty().addListener((observable, oldValue, newValue) -> {
+                    if (!updatingTextField && getTableRow() != null
+                            && getTableRow().getItem() != null) {
+                        valueSetter.accept(getTableRow().getItem(), newValue);
+                    }
+                });
+            }
+
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) {
+                    setGraphic(null);
+                } else if (!textField.getText().equals(item)) {
+                    updatingTextField = true;
+                    textField.setText(item);
+                    updatingTextField = false;
+                    setGraphic(textField);
+                } else {
+                    setGraphic(textField);
+                }
+            }
+        };
     }
 
     private static final class ReplacementEntry {
