@@ -94,6 +94,10 @@ final class LyricsTextNormalizer {
     }
 
     private static boolean isPunctuation(int codePoint) {
+        if (codePoint == '|' || codePoint == '^' || codePoint == '+'
+                || codePoint == '<' || codePoint == '>') {
+            return true;
+        }
         return switch (Character.getType(codePoint)) {
             case Character.CONNECTOR_PUNCTUATION,
                     Character.DASH_PUNCTUATION,

@@ -17,7 +17,7 @@ class LyricsTextNormalizerTest {
     @Test
     void removesPunctuationButPreservesApostrophesAndTimestamps() {
         String normalized = LyricsTextNormalizer.normalize(
-                "[00:12] L’amore è qui?! \"Sì...\"", false, true, false, true);
+                "[00:12] L’amore è qui?! \"Sì...|^+<>\"", false, true, false, true);
 
         assertEquals("[00:12] L’amore e qui Si", normalized);
     }
