@@ -171,10 +171,21 @@ public class MainController {
         FileChooser chooser = new FileChooser();
         chooser.setTitle(resources.getString("menu.file.open.choose"));
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("MP3 Files", "*.mp3"));
+        String lastOpenDirectory = appConfig.get("file.open.lastDirectory", "");
+        if (!lastOpenDirectory.isBlank()) {
+            File directory = new File(lastOpenDirectory);
+            if (directory.isDirectory()) {
+                chooser.setInitialDirectory(directory);
+            }
+        }
         Window window = lyricsArea.getScene().getWindow();
         File file = chooser.showOpenDialog(window);
 
         if (file != null) {
+            File parentDirectory = file.getParentFile();
+            if (parentDirectory != null && parentDirectory.isDirectory()) {
+                appConfig.set("file.open.lastDirectory", parentDirectory.getAbsolutePath());
+            }
         	
         	mnuSave.setDisable(false);
         	mnuSaveAs.setDisable(false);
