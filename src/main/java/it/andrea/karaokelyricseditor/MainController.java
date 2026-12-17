@@ -1,11 +1,6 @@
 package it.andrea.karaokelyricseditor;
 
 import java.io.File;
-import java.io.IOException;
-import java.nio.file.FileSystemException;
-import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
-import java.nio.file.Path;
 import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.regex.Matcher;
@@ -44,8 +39,6 @@ public class MainController {
 	
 	@FXML private Button btnSave;
 	@FXML private Button btnSaveAs;
-	@FXML private Button btnSaveLyrics3v2;
-	@FXML private Button btnSaveLyrics3v2Current;
 	@FXML private Button btnAddTimestamp;
 	@FXML private Button btnRemoveTimestamp;
 	
@@ -78,8 +71,6 @@ public class MainController {
         mnuLyricsUppercase.setDisable(true);
         btnSave.setDisable(true);
         btnSaveAs.setDisable(true);
-        btnSaveLyrics3v2.setDisable(true);
-        btnSaveLyrics3v2Current.setDisable(true);
         btnAddTimestamp.setDisable(true);
         btnRemoveTimestamp.setDisable(true);
         lyricsArea.setDisable(true);
@@ -170,8 +161,6 @@ public class MainController {
         	mnuLyricsUppercase.setDisable(false);
         	btnSave.setDisable(false);
         	btnSaveAs.setDisable(false);
-                btnSaveLyrics3v2.setDisable(false);
-                btnSaveLyrics3v2Current.setDisable(false);
         	btnAddTimestamp.setDisable(false);
                 btnRemoveTimestamp.setDisable(false);
         	lyricsArea.setDisable(false);
@@ -394,81 +383,6 @@ public class MainController {
         }
     }
 
-    @FXML
-    private void onSaveLyrics3v2Current() {
-        if (currentMp3 == null || !currentMp3.isFile()) {
-            statusLabel.setText(resources.getString("statusLabel.lyrics3v2SourceMissing"));
-            return;
-        }
-
-        try {
-            Lyrics3v2Writer.writeLyricsInPlace(currentMp3.toPath(), lyricsArea.getText());
-            statusLabel.setText(resources.getString("statusLabel.savedLyrics3v2Current") + " "
-                    + currentMp3.getAbsolutePath());
-        } catch (NoSuchFileException e) {
-            statusLabel.setText(resources.getString("statusLabel.lyrics3v2SourceMissing"));
-        } catch (IOException e) {
-            statusLabel.setText(resources.getString("statusLabel.errorSaving") + " " + e.getMessage());
-        }
-    }
-
-    @FXML
-    private void onSaveLyrics3v2() {
-        if (currentMp3 == null || !currentMp3.isFile()) {
-            statusLabel.setText(resources.getString("statusLabel.lyrics3v2SourceMissing"));
-            return;
-        }
-
-        FileChooser fileChooser = new FileChooser();
-        fileChooser.setTitle(resources.getString("menu.file.saveLyrics3v2.choose"));
-        fileChooser.getExtensionFilters().add(
-                new FileChooser.ExtensionFilter("MP3 Files", "*.mp3")
-        );
-        if (currentMp3.exists() && currentMp3.getParentFile() != null) {
-            fileChooser.setInitialDirectory(currentMp3.getParentFile());
-        }
-
-        String fileName = currentMp3.getName();
-        int extensionStart = fileName.lastIndexOf('.');
-        String baseName = extensionStart > 0 ? fileName.substring(0, extensionStart) : fileName;
-        fileChooser.setInitialFileName(baseName + "_lyrics3v2_test.mp3");
-
-        File outputMp3 = fileChooser.showSaveDialog(statusLabel.getScene().getWindow());
-        if (outputMp3 == null) {
-            statusLabel.setText(resources.getString("statusLabel.abortSave"));
-            return;
-        }
-
-        try {
-            Path inputPath = currentMp3.toPath().toAbsolutePath().normalize();
-            Path outputPath = outputMp3.toPath().toAbsolutePath().normalize();
-            if (!Files.isRegularFile(inputPath)) {
-                statusLabel.setText(resources.getString("statusLabel.lyrics3v2SourceMissing"));
-                return;
-            }
-            if (inputPath.equals(outputPath) || Files.isSameFile(inputPath, outputPath)) {
-                statusLabel.setText(resources.getString("statusLabel.lyrics3v2MustBeCopy"));
-                return;
-            }
-
-            Lyrics3v2Writer.writeLyrics(inputPath, outputPath, lyricsArea.getText());
-            statusLabel.setText(resources.getString("statusLabel.savedLyrics3v2") + " "
-                    + outputMp3.getAbsolutePath());
-        } catch (NoSuchFileException e) {
-            if (!currentMp3.isFile()) {
-                statusLabel.setText(resources.getString("statusLabel.lyrics3v2SourceMissing"));
-            } else {
-                statusLabel.setText(resources.getString("statusLabel.errorSaving") + " " + e.getMessage());
-            }
-        } catch (FileSystemException e) {
-            e.printStackTrace();
-            statusLabel.setText(resources.getString("statusLabel.errorLyrics3v2FileInUse"));
-        } catch (Exception e) {
-            e.printStackTrace();
-            statusLabel.setText(resources.getString("statusLabel.errorSaving") + " " + e.getMessage());
-        }
-    }
-    
     @FXML
     private void onSaveAs() {
         String text = lyricsArea.getText();
