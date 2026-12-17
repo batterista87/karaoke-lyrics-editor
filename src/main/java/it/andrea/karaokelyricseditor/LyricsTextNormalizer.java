@@ -1,6 +1,8 @@
 package it.andrea.karaokelyricseditor;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -30,9 +32,26 @@ final class LyricsTextNormalizer {
         String replaced = text;
         for (TextReplacement replacement : replacements) {
             if (!replacement.find().isEmpty()) {
-                replaced = replaced.replace(replacement.find(), replacement.replacement());
+                replaced = replacement.characterSet()
+                        ? replaceCharacterSet(replaced, replacement)
+                        : replaced.replace(replacement.find(), replacement.replacement());
             }
         }
         result.append(replaced);
+    }
+
+    private static String replaceCharacterSet(String text, TextReplacement replacement) {
+        Set<Integer> characters = new HashSet<>();
+        replacement.find().codePoints().forEach(characters::add);
+
+        StringBuilder result = new StringBuilder(text.length());
+        text.codePoints().forEach(codePoint -> {
+            if (characters.contains(codePoint)) {
+                result.append(replacement.replacement());
+            } else {
+                result.appendCodePoint(codePoint);
+            }
+        });
+        return result.toString();
     }
 }

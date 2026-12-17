@@ -10,6 +10,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import javafx.application.Platform;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import javafx.event.ActionEvent;
@@ -31,6 +33,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.media.Media;
@@ -503,7 +506,12 @@ public class MainController {
         replacementColumn.setCellFactory(
                 column -> createReplacementCell(ReplacementEntry::setReplacement));
 
-        replacementsTable.getColumns().addAll(findColumn, replacementColumn);
+        TableColumn<ReplacementEntry, Boolean> characterSetColumn =
+                new TableColumn<>(resources.getString("dialog.normalizeLyrics.characterSet"));
+        characterSetColumn.setCellValueFactory(cell -> cell.getValue().characterSetProperty());
+        characterSetColumn.setCellFactory(column -> createCharacterSetCell());
+
+        replacementsTable.getColumns().addAll(findColumn, replacementColumn, characterSetColumn);
         for (TextReplacement replacement : appConfig.getTextReplacements()) {
             replacementsTable.getItems().add(new ReplacementEntry(replacement));
         }
@@ -533,7 +541,7 @@ public class MainController {
         dialog.initOwner(lyricsArea.getScene().getWindow());
         dialog.getDialogPane().setContent(new VBox(10, trimLines, replacementsTable,
                 new HBox(8, addEntryButton, removeEntryButton)));
-        dialog.getDialogPane().setPrefWidth(560);
+        dialog.getDialogPane().setPrefWidth(680);
         dialog.getDialogPane().getButtonTypes().addAll(applyButton, cancelButton);
 
         Optional<ButtonType> result = dialog.showAndWait();
@@ -597,17 +605,54 @@ public class MainController {
         };
     }
 
+    private TableCell<ReplacementEntry, Boolean> createCharacterSetCell() {
+        return new TableCell<>() {
+            private final CheckBox checkBox = new CheckBox();
+            private boolean updatingCheckBox;
+
+            {
+                checkBox.setTooltip(new Tooltip(
+                        resources.getString("dialog.normalizeLyrics.characterSet.tooltip")));
+                checkBox.selectedProperty().addListener((observable, oldValue, newValue) -> {
+                    if (!updatingCheckBox && getTableRow() != null
+                            && getTableRow().getItem() != null) {
+                        getTableRow().getItem().setCharacterSet(newValue);
+                    }
+                });
+            }
+
+            @Override
+            protected void updateItem(Boolean item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) {
+                    setGraphic(null);
+                } else {
+                    updatingCheckBox = true;
+                    checkBox.setSelected(Boolean.TRUE.equals(item));
+                    updatingCheckBox = false;
+                    setGraphic(checkBox);
+                }
+            }
+        };
+    }
+
     private static final class ReplacementEntry {
         private final StringProperty find = new SimpleStringProperty();
         private final StringProperty replacement = new SimpleStringProperty();
+        private final BooleanProperty characterSet = new SimpleBooleanProperty();
 
         private ReplacementEntry(TextReplacement replacement) {
-            this(replacement.find(), replacement.replacement());
+            this(replacement.find(), replacement.replacement(), replacement.characterSet());
         }
 
         private ReplacementEntry(String find, String replacement) {
+            this(find, replacement, false);
+        }
+
+        private ReplacementEntry(String find, String replacement, boolean characterSet) {
             this.find.set(find);
             this.replacement.set(replacement);
+            this.characterSet.set(characterSet);
         }
 
         private StringProperty findProperty() {
@@ -618,6 +663,10 @@ public class MainController {
             return replacement;
         }
 
+        private BooleanProperty characterSetProperty() {
+            return characterSet;
+        }
+
         private void setFind(String value) {
             find.set(value);
         }
@@ -626,8 +675,12 @@ public class MainController {
             replacement.set(value);
         }
 
+        private void setCharacterSet(boolean value) {
+            characterSet.set(value);
+        }
+
         private TextReplacement toTextReplacement() {
-            return new TextReplacement(find.get(), replacement.get());
+            return new TextReplacement(find.get(), replacement.get(), characterSet.get());
         }
     }
 

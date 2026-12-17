@@ -82,7 +82,9 @@ public class AppConfig {
             String find = props.getProperty("lyrics.replacements." + i + ".find", "");
             String replacement = props.getProperty("lyrics.replacements." + i + ".replacement", "");
             if (!find.isEmpty()) {
-                replacements.add(new TextReplacement(find, replacement));
+                boolean characterSet = Boolean.parseBoolean(
+                        props.getProperty("lyrics.replacements." + i + ".characterSet", "false"));
+                replacements.add(new TextReplacement(find, replacement, characterSet));
             }
         }
         return replacements;
@@ -97,6 +99,8 @@ public class AppConfig {
             TextReplacement replacement = replacements.get(i);
             props.setProperty("lyrics.replacements." + i + ".find", replacement.find());
             props.setProperty("lyrics.replacements." + i + ".replacement", replacement.replacement());
+            props.setProperty("lyrics.replacements." + i + ".characterSet",
+                    String.valueOf(replacement.characterSet()));
         }
         save();
     }

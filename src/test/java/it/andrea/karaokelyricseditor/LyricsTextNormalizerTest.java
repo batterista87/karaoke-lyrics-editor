@@ -35,6 +35,16 @@ class LyricsTextNormalizerTest {
     }
 
     @Test
+    void removesEachCharacterInACharacterGroupAndPreservesTimestamps() {
+        String normalized = LyricsTextNormalizer.normalize(
+                "[00:12] a,b.c-d! 0",
+                List.of(new TextReplacement("0:,.!-", "", true)),
+                false);
+
+        assertEquals("[00:12] abcd ", normalized);
+    }
+
+    @Test
     void trimsEachLineWithoutRemovingLineBreaks() {
         String normalized = LyricsTextNormalizer.normalize(
                 "  prima  \n   seconda \n", List.of(), true);
@@ -47,7 +57,7 @@ class LyricsTextNormalizerTest {
         AppConfig config = new AppConfig(tempDir.resolve("config.properties"));
         List<TextReplacement> rules = List.of(
                 new TextReplacement("’", "'"),
-                new TextReplacement("!", ""));
+                new TextReplacement("!,.-", "", true));
 
         config.setTextReplacements(rules);
 
