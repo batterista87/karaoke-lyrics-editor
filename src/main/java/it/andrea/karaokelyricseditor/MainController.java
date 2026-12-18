@@ -151,7 +151,7 @@ public class MainController {
         fontSizeCombo.getSelectionModel().select(String.valueOf(savedFontSize));
 
         // Listener cambio dimensione font
-        fontSizeCombo.valueProperty().addListener((obs, oldVal, newVal) -> {
+        fontSizeCombo.valueProperty().addListener((_, _, newVal) -> {
             if (newVal != null) {
                 int size = Integer.parseInt(newVal);
                 lyricsArea.setFont(Font.font(size));
@@ -159,7 +159,7 @@ public class MainController {
             }
         });
         
-        speedSlider.valueProperty().addListener((obs, oldVal, newVal) -> {
+        speedSlider.valueProperty().addListener((_, _, newVal) -> {
             if (mediaPlayer != null) {
                 mediaPlayer.setRate(newVal.doubleValue());
             }
@@ -195,7 +195,7 @@ public class MainController {
         	btnSave.setDisable(false);
         	btnSaveAs.setDisable(false);
         	btnAddTimestamp.setDisable(false);
-                btnRemoveTimestamp.setDisable(false);
+            btnRemoveTimestamp.setDisable(false);
         	lyricsArea.setDisable(false);
         	btnPlay.setDisable(false);
         	btnStop.setDisable(false);
@@ -236,7 +236,7 @@ public class MainController {
             mediaPlayer = new MediaPlayer(media);
 
             // Aggiorna slider durante la riproduzione
-            mediaPlayer.currentTimeProperty().addListener((obs, oldTime, newTime) -> {
+            mediaPlayer.currentTimeProperty().addListener((_, _, newTime) -> {
                 if (!sliderBeingDragged) {
                     progressSlider.setValue(newTime.toSeconds());
                 }
@@ -257,8 +257,8 @@ public class MainController {
             });
 
             // Permetti di spostare lo slider
-            progressSlider.setOnMousePressed(e -> sliderBeingDragged = true);
-            progressSlider.setOnMouseReleased(e -> {
+            progressSlider.setOnMousePressed(_ -> sliderBeingDragged = true);
+            progressSlider.setOnMouseReleased(_ -> {
                 sliderBeingDragged = false;
                 mediaPlayer.seek(Duration.seconds(progressSlider.getValue()));
             });
@@ -509,18 +509,18 @@ public class MainController {
         TableColumn<ReplacementEntry, String> findColumn =
                 new TableColumn<>(resources.getString("dialog.normalizeLyrics.find"));
         findColumn.setCellValueFactory(cell -> cell.getValue().findProperty());
-        findColumn.setCellFactory(column -> createReplacementCell(ReplacementEntry::setFind));
+        findColumn.setCellFactory(_ -> createReplacementCell(ReplacementEntry::setFind));
 
         TableColumn<ReplacementEntry, String> replacementColumn =
                 new TableColumn<>(resources.getString("dialog.normalizeLyrics.replaceWith"));
         replacementColumn.setCellValueFactory(cell -> cell.getValue().replacementProperty());
         replacementColumn.setCellFactory(
-                column -> createReplacementCell(ReplacementEntry::setReplacement));
+                _ -> createReplacementCell(ReplacementEntry::setReplacement));
 
         TableColumn<ReplacementEntry, Boolean> characterSetColumn =
                 new TableColumn<>(resources.getString("dialog.normalizeLyrics.characterSet"));
         characterSetColumn.setCellValueFactory(cell -> cell.getValue().characterSetProperty());
-        characterSetColumn.setCellFactory(column -> createCharacterSetCell());
+        characterSetColumn.setCellFactory(_ -> createCharacterSetCell());
 
         replacementsTable.getColumns().addAll(findColumn, replacementColumn, characterSetColumn);
         for (TextReplacement replacement : appConfig.getTextReplacements()) {
@@ -528,7 +528,7 @@ public class MainController {
         }
 
         Button addEntryButton = new Button(resources.getString("dialog.normalizeLyrics.add"));
-        addEntryButton.setOnAction(event -> {
+        addEntryButton.setOnAction(_ -> {
             int newIndex = replacementsTable.getItems().size();
             replacementsTable.getItems().add(new ReplacementEntry("", ""));
             replacementsTable.getSelectionModel().select(newIndex);
@@ -536,7 +536,7 @@ public class MainController {
         });
 
         Button removeEntryButton = new Button(resources.getString("dialog.normalizeLyrics.remove"));
-        removeEntryButton.setOnAction(event -> {
+        removeEntryButton.setOnAction(_ -> {
             int selectedIndex = replacementsTable.getSelectionModel().getSelectedIndex();
             if (selectedIndex >= 0) {
                 replacementsTable.getItems().remove(selectedIndex);
@@ -591,7 +591,7 @@ public class MainController {
             {
                 setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
                 textField.setMaxWidth(Double.MAX_VALUE);
-                textField.textProperty().addListener((observable, oldValue, newValue) -> {
+                textField.textProperty().addListener((_, _, newValue) -> {
                     if (!updatingTextField && getTableRow() != null
                             && getTableRow().getItem() != null) {
                         valueSetter.accept(getTableRow().getItem(), newValue);
@@ -624,7 +624,7 @@ public class MainController {
             {
                 checkBox.setTooltip(new Tooltip(
                         resources.getString("dialog.normalizeLyrics.characterSet.tooltip")));
-                checkBox.selectedProperty().addListener((observable, oldValue, newValue) -> {
+                checkBox.selectedProperty().addListener((_, _, newValue) -> {
                     if (!updatingCheckBox && getTableRow() != null
                             && getTableRow().getItem() != null) {
                         getTableRow().getItem().setCharacterSet(newValue);
