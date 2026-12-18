@@ -522,7 +522,7 @@ public class MainController {
         characterSetColumn.setCellValueFactory(cell -> cell.getValue().characterSetProperty());
         characterSetColumn.setCellFactory(_ -> createCharacterSetCell());
 
-        replacementsTable.getColumns().addAll(findColumn, replacementColumn, characterSetColumn);
+        replacementsTable.getColumns().addAll(List.of(findColumn, replacementColumn, characterSetColumn));
         for (TextReplacement replacement : appConfig.getTextReplacements()) {
             replacementsTable.getItems().add(new ReplacementEntry(replacement));
         }
